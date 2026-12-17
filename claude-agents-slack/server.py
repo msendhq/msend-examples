@@ -26,6 +26,7 @@ def valid_sig(raw: bytes, ts: str, sig: str) -> bool:
     return any(hmac.compare_digest(expected, c.strip()) for c in sig.split(","))
 
 import asyncio
+import contextvars
 import tempfile
 import requests
 from claude_agent_sdk import (
@@ -37,12 +38,18 @@ from claude_agent_sdk import (
 )
 
 sessions: dict[str, str] = {}
+current_event_id: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "current_event_id", default=""
+)
 
 
 def post_reply(cid: str, text: str, event_id: str) -> dict:
+    headers = dict(HEADERS)
+    if event_id:
+        headers["Idempotency-Key"] = f"reply-{event_id}"
     resp = requests.post(
         f"{BASE}/conversations/{cid}/messages",
-        headers={**HEADERS, "Idempotency-Key": f"reply-{event_id}"},
+        headers=headers,
         json={"text": text},
         timeout=15,
     )
@@ -53,11 +60,11 @@ def post_reply(cid: str, text: str, event_id: str) -> dict:
 @tool(
     "send_message",
     "Reply in a Slack msend conversation.",
-    {"conversation_id": str, "text": str, "event_id": str},
+    {"conversation_id": str, "text": str},
 )
 async def send_message(args):
     msg = await asyncio.to_thread(
-        post_reply, args["conversation_id"], args["text"], args["event_id"]
+        post_reply, args["conversation_id"], args["text"], current_event_id.get()
     )
     return {"content": [{"type": "text", "text": f"Sent {msg['id']}"}]}
 
@@ -85,11 +92,15 @@ async def run_agent(event: dict) -> None:
         f"conversation_id={cid}\nevent_id={event['id']}\n"
         f"Message: {data['message']['text']}"
     )
-    async with ClaudeSDKClient(options=options) as client:
-        await client.query(prompt)
-        async for message in client.receive_response():
-            if isinstance(message, ResultMessage):
-                sessions[cid] = message.session_id
+    token = current_event_id.set(event["id"])
+    try:
+        async with ClaudeSDKClient(options=options) as client:
+            await client.query(prompt)
+            async for message in client.receive_response():
+                if isinstance(message, ResultMessage):
+                    sessions[cid] = message.session_id
+    finally:
+        current_event_id.reset(token)
 
 
 @app.post("/webhook")
