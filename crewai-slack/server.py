@@ -38,6 +38,17 @@ def msend(method: str, path: str, **kwargs) -> dict:
     return resp.json()
 
 
+def recent_messages(cid: str, keep: int = 20) -> list[dict]:
+    """The last `keep` messages. The API lists them oldest first, so page to the end."""
+    path = f"/conversations/{cid}/messages"
+    page = msend("GET", path, params={"limit": 200})
+    messages = page["data"][-keep:]
+    while page["next_cursor"]:
+        page = msend("GET", path, params={"limit": 200, "after": page["next_cursor"]})
+        messages = (messages + page["data"])[-keep:]
+    return messages
+
+
 @tool("send_message")
 def send_message(conversation_id: str, text: str, event_id: str) -> str:
     """Reply to the user in a Slack msend conversation."""
@@ -64,7 +75,7 @@ def run_agent(event: dict) -> None:
     if not data["message"].get("addressed_to_agent"):
         return
     cid = data["conversation"]["id"]
-    history = msend("GET", f"/conversations/{cid}/messages", params={"limit": 20})["data"]
+    history = recent_messages(cid)
     transcript = "\n".join(
         f"{'Customer' if m['direction'] == 'inbound' else 'Agent'}: {m['text']}"
         for m in history
