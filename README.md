@@ -4,6 +4,10 @@ Runnable starter projects for connecting AI agent frameworks—and custom HTTP s
 
 Each folder is self-contained with its own `server.py` (or `server.js`), dependencies, `.env.example`, and `README.md` so you can copy one directory and run it immediately.
 
+## Start here: one agent, every channel
+
+[`any-channel`](./any-channel) answers on web chat, Slack, WhatsApp and email with the same file, and shows buttons, a list and a reaction. It needs Python 3.10 or newer and nothing else: no packages, no AI key, no provider account.
+
 ## Integration Matrix
 
 | Agent Framework | WhatsApp (Meta Cloud API) | Slack (Events API) | Email (SMTP / IMAP) |

@@ -54,12 +54,16 @@ def main() -> int:
                 if res.returncode != 0:
                     errors.append(f"Node syntax error in {name}/server.js: {res.stderr}")
 
+    behaviour = subprocess.run([sys.executable, str(ROOT / "scripts" / "any_channel_test.py")], capture_output=True, text=True)
+    if behaviour.returncode != 0:
+        errors.append(f"any-channel does not behave as expected:\n{behaviour.stderr}")
+
     if errors:
         for err in errors:
             print(f"FAIL: {err}", file=sys.stderr)
         return 1
 
-    print(f"OK: Verified {len(EXAMPLES)} example projects (Python + Node syntax & required files).")
+    print(f"OK: Verified {len(EXAMPLES)} example projects (Python + Node syntax & required files), and any-channel answers as expected.")
     return 0
 
 
