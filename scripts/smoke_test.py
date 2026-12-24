@@ -40,6 +40,11 @@ def main() -> int:
             except py_compile.PyCompileError as exc:
                 errors.append(f"Python syntax error in {name}/server.py: {exc}")
 
+            # The code decides who gets the reply. A model that may choose the conversation can
+            # be talked into writing to somebody else by the message it reads.
+            if "conversation_id" in server_py.read_text():
+                errors.append(f"{name}/server.py: the model must not choose the conversation")
+
         if name.startswith("custom-"):
             for req in ("package.json", "server.js"):
                 if not (folder / req).is_file():
